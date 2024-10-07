@@ -3,6 +3,7 @@ library(rjson)
 library(dplyr)
 library(tidyr)
 library(DT)
+library(plotly)
 
 killDbConnections <- function () {
   all_cons <- dbListConnections(MySQL())
@@ -11,8 +12,19 @@ killDbConnections <- function () {
     +  dbDisconnect(con)
   print(paste(length(all_cons), " connections killed."))
 }
-
 killDbConnections()
+
+get_win_lose_score <- function (score1, score2){
+  if(score1 > score2){
+    winScore <- score1
+    loseScore <- score2
+  } else{
+    winScore <- score2
+    loseScore <- score1
+  }
+  
+  return(list(winScore=winScore, loseScore=loseScore))
+}
 
 
 drv <- RMySQL::MySQL()
@@ -72,7 +84,8 @@ ui <- fluidPage(
         # Show a plot of the generated distribution
         mainPanel(
           textOutput("textOutput"),
-          DT::dataTableOutput("tableScores")
+          DT::dataTableOutput("tableScores"),
+          plotlyOutput("plotScores")
         )
     )
 )
@@ -81,20 +94,13 @@ ui <- fluidPage(
 server <- function(input, output) {
     killDbConnections()
     output$textOutput <- renderText({
-      # print(input$score1)
-      # print(input$score2)
-      winScore <- 0
-      loseScore <- 0
+      # Output the text of how many times a score has happened
       if(is.na(input$score1) | is.na(input$score2)){
         ""
       } else{
-        if(input$score1 > input$score2){
-          winScore <- input$score1
-          loseScore <- input$score2
-        } else{
-          winScore <- input$score2
-          loseScore <- input$score1
-        }
+        result <- get_win_lose_score(input$score1, input$score2)
+        winScore <- result$winScore
+        loseScore <- result$loseScore
         scores_number <- scores %>% filter(winnerScore == winScore & loserScore == loseScore)
         
         if(nrow(scores_number)){
@@ -113,15 +119,12 @@ server <- function(input, output) {
         loseScore <- -1
       }
       else{
-        if(input$score1 > input$score2){
-          winScore <- input$score1
-          loseScore <- input$score2
-        } else{
-          winScore <- input$score2
-          loseScore <- input$score1
-        }
+        result <- get_win_lose_score(input$score1, input$score2)
+        winScore <- result$winScore
+        loseScore <- result$loseScore
       }
       
+      # Show past games in table
       past <- past_games %>%
         filter(
           (home_points == winScore & away_points == loseScore) | (home_points == loseScore & away_points == winScore)
@@ -129,6 +132,59 @@ server <- function(input, output) {
       # print(past)
       
       DT::datatable(past, options = list(pageLength = 5), rownames = FALSE)
+    })
+    
+    output$plotScores <- renderPlotly({
+      # Find the win and lose scores and make colors
+      if(is.na(input$score1) | is.na(input$score2)){
+        winScore <- -1
+        loseScore <- -1
+        colorScale <- colorRamp(c("white", "#7A0019"))
+      }
+      else{
+        result <- get_win_lose_score(input$score1, input$score2)
+        winScore <- result$winScore + 1
+        loseScore <- result$loseScore + 1
+        colorScale <- colorRamp(c("white", "#7A0019", "#FFCC33"))
+      }
+      
+      # Find size of plot to make
+      maxLose <- max(loseScore, max(scores$loserScore + 1, na.rm = TRUE))
+      maxWin <- max(winScore, max(scores$winnerScore + 1, na.rm = TRUE))
+      
+      # Make scores matrix for heatmap
+      gradient <- FALSE
+      scores_matrix <- matrix(0, maxLose, maxWin)
+      for(i in 1:nrow(scores)) {
+        row <- scores[i,]
+        if(!is.na(row$loserScore) & !is.na(row$winnerScore) & !is.na(row$numGames)){
+          r <- as.integer(row$loserScore) + 1
+          c <- as.integer(row$winnerScore) + 1
+          v <- as.integer(row$numGames)
+          scores_matrix[r, c] <- ifelse(gradient, v, 1)
+        }
+      }
+      colnames(scores_matrix) <- as.character(0:(ncol(scores_matrix) - 1))
+      rownames(scores_matrix) <- as.character(0:(nrow(scores_matrix) - 1))
+      
+      # Use this to show where you are currently looking
+      if(winScore >= 1 & loseScore >= 1){
+        scores_matrix[loseScore, winScore] <- 2
+      }
+      
+      # Make the actual plot
+      p <- plot_ly(z=scores_matrix,
+              type="heatmap",
+              colors = colorScale,
+              showscale = FALSE 
+      ) %>%
+        layout(
+          title = "Scorigami Plot",
+          yaxis = list(title = 'Loser Score', autorange = "reversed"),
+          xaxis = list(title = 'Winner Score')
+        )
+      
+      p
     })
 }
 
