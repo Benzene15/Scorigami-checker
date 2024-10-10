@@ -5,6 +5,9 @@ library(tidyr)
 library(DT)
 library(plotly)
 
+color1 <- "#7A0019"
+color2 <- "#FFCC33"
+
 killDbConnections <- function () {
   all_cons <- dbListConnections(MySQL())
   print(all_cons)
@@ -27,28 +30,28 @@ get_win_lose_score <- function (score1, score2){
 }
 
 
-drv <- RMySQL::MySQL()
-db_creds <- rjson::fromJSON(file="database-creds.json")
-mydbrPi = dbConnect(drv, user=db_creds$user, password=db_creds$password, dbname="COLLEGEFOOTBALL", host=db_creds$host, local_infile = TRUE)
-
-
-# Create the SQL query
-getScores <- sprintf(
-  "SELECT COUNT(*) as numGames, 
-          GREATEST(home_points, away_points) as winnerScore, 
-          LEAST(home_points, away_points) as loserScore
-   FROM GAMES
-   GROUP BY winnerScore, loserScore;"
-)
-scores <- dbGetQuery(mydbrPi, getScores)
-
-query <-"SELECT home_team, away_team, start_date, home_points, away_points
-             FROM GAMES
-             ORDER BY start_date DESC;"
-past_games <- dbGetQuery(mydbrPi, query)
-
-dbDisconnect(mydbrPi)
-killDbConnections()
+# drv <- RMySQL::MySQL()
+# db_creds <- rjson::fromJSON(file="database-creds.json")
+# mydbrPi = dbConnect(drv, user=db_creds$user, password=db_creds$password, dbname="COLLEGEFOOTBALL", host=db_creds$host, local_infile = TRUE)
+# 
+# 
+# # Create the SQL query
+# getScores <- sprintf(
+#   "SELECT COUNT(*) as numGames, 
+#           GREATEST(home_points, away_points) as winnerScore, 
+#           LEAST(home_points, away_points) as loserScore
+#    FROM GAMES
+#    GROUP BY winnerScore, loserScore;"
+# )
+# scores <- dbGetQuery(mydbrPi, getScores)
+# 
+# query <-"SELECT home_team, away_team, start_date, home_points, away_points
+#              FROM GAMES
+#              ORDER BY start_date DESC;"
+# past_games <- dbGetQuery(mydbrPi, query)
+# 
+# dbDisconnect(mydbrPi)
+# killDbConnections()
 
 library(shiny)
 
@@ -92,7 +95,29 @@ ui <- fluidPage(
 
 # Define server logic required to draw a histogram
 server <- function(input, output) {
+    drv <- RMySQL::MySQL()
+    db_creds <- rjson::fromJSON(file="database-creds.json")
+    mydbrPi = dbConnect(drv, user=db_creds$user, password=db_creds$password, dbname="COLLEGEFOOTBALL", host=db_creds$host, local_infile = TRUE)
+    
+    
+    # Create the SQL query
+    getScores <- sprintf(
+      "SELECT COUNT(*) as numGames, 
+            GREATEST(home_points, away_points) as winnerScore, 
+            LEAST(home_points, away_points) as loserScore
+     FROM GAMES
+     GROUP BY winnerScore, loserScore;"
+    )
+    scores <- dbGetQuery(mydbrPi, getScores)
+    
+    query <-"SELECT home_team, away_team, start_date, home_points, away_points
+               FROM GAMES
+               ORDER BY start_date DESC;"
+    past_games <- dbGetQuery(mydbrPi, query)
+    
+    dbDisconnect(mydbrPi)
     killDbConnections()
+    
     output$textOutput <- renderText({
       # Output the text of how many times a score has happened
       if(is.na(input$score1) | is.na(input$score2)){
@@ -139,13 +164,13 @@ server <- function(input, output) {
       if(is.na(input$score1) | is.na(input$score2)){
         winScore <- -1
         loseScore <- -1
-        colorScale <- colorRamp(c("white", "#7A0019"))
+        colorScale <- colorRamp(c("white", color1))
       }
       else{
         result <- get_win_lose_score(input$score1, input$score2)
         winScore <- result$winScore + 1
         loseScore <- result$loseScore + 1
-        colorScale <- colorRamp(c("white", "#7A0019", "#FFCC33"))
+        colorScale <- colorRamp(c("white", color1, color2))
       }
       
       # Find size of plot to make
