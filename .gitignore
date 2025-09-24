@@ -3,4 +3,5 @@
 .RData
 .Ruserdata
 
+# Store creds here
 database-creds.json

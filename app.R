@@ -29,30 +29,6 @@ get_win_lose_score <- function (score1, score2){
   return(list(winScore=winScore, loseScore=loseScore))
 }
 
-
-# drv <- RMySQL::MySQL()
-# db_creds <- rjson::fromJSON(file="database-creds.json")
-# mydbrPi = dbConnect(drv, user=db_creds$user, password=db_creds$password, dbname="COLLEGEFOOTBALL", host=db_creds$host, local_infile = TRUE)
-# 
-# 
-# # Create the SQL query
-# getScores <- sprintf(
-#   "SELECT COUNT(*) as numGames, 
-#           GREATEST(home_points, away_points) as winnerScore, 
-#           LEAST(home_points, away_points) as loserScore
-#    FROM GAMES
-#    GROUP BY winnerScore, loserScore;"
-# )
-# scores <- dbGetQuery(mydbrPi, getScores)
-# 
-# query <-"SELECT home_team, away_team, start_date, home_points, away_points
-#              FROM GAMES
-#              ORDER BY start_date DESC;"
-# past_games <- dbGetQuery(mydbrPi, query)
-# 
-# dbDisconnect(mydbrPi)
-# killDbConnections()
-
 library(shiny)
 
 # Define UI for application that draws a histogram
